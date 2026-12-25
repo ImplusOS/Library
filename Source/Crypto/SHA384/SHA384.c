@@ -94,7 +94,7 @@ static void sha384_process_block(const uint8_t block[128], uint64_t h[8])
 
 void crypto_sha384(const uint8_t *data, size_t len, uint8_t out_hash[48])
 {
-    /* SHA-384 uses different IVs than SHA-512 */
+
     uint64_t h[8] = {
         0xcbbb9d5dc1059ed8ULL, 0x629a292a367cd507ULL,
         0x9159015a3070dd17ULL, 0x152fecd8f70e5939ULL,
@@ -129,7 +129,6 @@ void crypto_sha384(const uint8_t *data, size_t len, uint8_t out_hash[48])
         sha384_process_block(tail + 128, h);
     }
 
-    /* SHA-384 output is first 48 bytes of the 64-byte hash */
     for (int i = 0; i < 6; ++i) {
         out_hash[i * 8 + 0] = (uint8_t)(h[i] >> 56);
         out_hash[i * 8 + 1] = (uint8_t)(h[i] >> 48);

@@ -1,4 +1,3 @@
-/* Generated from Python cp932 codec. */
 static const cp932_pair_t cp932_to_unicode_table[] = {
     { 0x8140u, 0x3000u },
     { 0x8141u, 0x3001u },

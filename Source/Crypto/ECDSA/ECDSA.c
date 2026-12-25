@@ -6,7 +6,6 @@
 
 typedef uint64_t p256_t[P256_LIMBS];
 
-/* Order n of P-256 */
 static const p256_t N = {
     0xF3B9CAC2FC632551, 0xBCE6FAADA7179E84,
     0xFFFFFFFFFFFFFFFF, 0xFFFFFFFF00000000
@@ -97,25 +96,23 @@ static void mul_mod_n(p256_t r, const p256_t a, const p256_t b)
         temp[i + P256_LIMBS] += carry;
     }
 
-    /* Reduce mod n */
     for (int i = 7; i >= P256_LIMBS; --i) {
         if (temp[i] == 0) continue;
-        /* Approximate quotient = temp[i] (since n is ~2^256, and temp[i] is at position i*64) */
-        /* Subtract q * n where q = temp[i] */
+
         for (int shift = i - P256_LIMBS; shift >= 0; --shift) {
             int n_shift = shift * 64;
             uint64_t q_approx = temp[shift + P256_LIMBS];
             if (q_approx == 0) continue;
-            /* Subtract q_approx * (n << (shift*64)) */
+
             uint64_t borrow = 0;
             for (int j = 0; j < P256_LIMBS; ++j) {
                 __uint128_t prod = (__uint128_t)q_approx * N[j];
                 uint64_t sub_val = (uint64_t)prod + borrow;
                 borrow = (uint64_t)(prod >> 64) + (sub_val < (uint64_t)prod ? 1 : 0);
-                /* Subtract from temp[shift + j] */
+
                 uint64_t new_val = temp[shift + j] - sub_val;
                 if (new_val > temp[shift + j]) {
-                    /* Need to borrow from higher limb */
+
                     for (int k = shift + j + 1; k < 8; ++k) {
                         if (temp[k] > 0) {
                             --temp[k];
@@ -190,7 +187,6 @@ static void int_to_bytes(const p256_t a, uint8_t b[32])
     }
 }
 
-/* We need different byte conversion: big-endian */
 static void be_bytes_to_int(p256_t r, const uint8_t b[32])
 {
     for (int i = 0; i < P256_LIMBS; ++i) {
@@ -317,11 +313,9 @@ int crypto_ecdsa_sign_der(const uint8_t private_key[32], const uint8_t hash[32],
     uint8_t sig[64];
     if (crypto_ecdsa_sign(private_key, hash, sig) < 0) return -1;
 
-    /* Encode (r, s) as DER SEQUENCE { INTEGER r, INTEGER s } */
     uint8_t r_der[36], s_der[36];
     size_t r_len, s_len;
 
-    /* Remove leading zeros from r and s */
     size_t r_start = 0;
     while (r_start < 32 && sig[r_start] == 0) ++r_start;
     size_t r_bytes = 32 - r_start;
@@ -332,7 +326,6 @@ int crypto_ecdsa_sign_der(const uint8_t private_key[32], const uint8_t hash[32],
     size_t s_bytes = 32 - s_start;
     if (s_bytes == 0) s_bytes = 1;
 
-    /* INTEGER tag + length + (possibly 0x00 padding if high bit set) */
     r_der[0] = 0x02;
     size_t r_val_bytes = (sig[r_start] & 0x80) ? r_bytes + 1 : r_bytes;
     r_der[1] = (uint8_t)r_val_bytes;
@@ -354,7 +347,6 @@ int crypto_ecdsa_sign_der(const uint8_t private_key[32], const uint8_t hash[32],
     for (size_t i = 0; i < r_len; ++i) seq[seq_pos++] = r_der[i];
     for (size_t i = 0; i < s_len; ++i) seq[seq_pos++] = s_der[i];
 
-    /* SEQUENCE tag */
     signature[0] = 0x30;
     if (seq_pos < 0x80) {
         signature[1] = (uint8_t)seq_pos;
@@ -373,7 +365,6 @@ int crypto_ecdsa_verify_der(const uint8_t public_key[64], const uint8_t hash[32]
     if (public_key == NULL || hash == NULL || signature == NULL) return -1;
     if (sig_len < 8) return -1;
 
-    /* Parse DER SEQUENCE { INTEGER r, INTEGER s } */
     if (signature[0] != 0x30) return -1;
     size_t seq_len = signature[1];
     if (seq_len + 2 != sig_len) return -1;

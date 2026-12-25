@@ -292,7 +292,6 @@ static size_t rsa_int_to_bytes(const rsa_int_t *a, uint8_t *out, size_t out_len)
     return needed;
 }
 
-/* MGF1 based on SHA-256 */
 static void mgf1(const uint8_t *seed, size_t seed_len, size_t mask_len, uint8_t *mask)
 {
     uint32_t counter = 0;
@@ -320,7 +319,6 @@ static void mgf1(const uint8_t *seed, size_t seed_len, size_t mask_len, uint8_t 
     }
 }
 
-/* EMSA-PSS-ENCODE */
 static int emsa_pss_encode(const uint8_t *m_hash, size_t hash_len,
                            size_t em_bits, uint8_t *em, size_t em_len)
 {
@@ -329,7 +327,6 @@ static int emsa_pss_encode(const uint8_t *m_hash, size_t hash_len,
     uint8_t salt[PSS_SALT_LEN];
     memset(salt, 0, PSS_SALT_LEN);
 
-    /* M' = padding1 || mHash || salt */
     uint8_t m2_input[8 + 32 + PSS_SALT_LEN];
     memset(m2_input, 0, 8);
     memcpy(m2_input + 8, m_hash, hash_len);
@@ -341,31 +338,26 @@ static int emsa_pss_encode(const uint8_t *m_hash, size_t hash_len,
     size_t db_len = em_len - hash_len - 1;
     if (db_len < PSS_SALT_LEN + 1) return -1;
 
-    /* DB = PS || 0x01 || salt */
     uint8_t *db = (uint8_t *)calloc(db_len, 1);
     if (db == NULL) return -1;
     memset(db, 0, db_len - PSS_SALT_LEN - 1);
     db[db_len - PSS_SALT_LEN - 1] = 0x01;
     memcpy(db + db_len - PSS_SALT_LEN, salt, PSS_SALT_LEN);
 
-    /* dbMask = MGF1(M', db_len) */
     uint8_t *db_mask = (uint8_t *)malloc(db_len);
     if (db_mask == NULL) { free(db); return -1; }
     mgf1(m2, hash_len, db_len, db_mask);
 
-    /* maskedDB = DB xor dbMask */
     for (size_t i = 0; i < db_len; ++i) {
         db[i] ^= db_mask[i];
     }
 
-    /* Set leftmost (8*db_len - em_bits) bits of maskedDB to 0 */
     size_t excess_bits = 8 * em_len - em_bits;
     if (excess_bits > 0 && excess_bits <= 8) {
         uint8_t mask = (uint8_t)(0xFF >> excess_bits);
         db[0] &= mask;
     }
 
-    /* EM = maskedDB || H || 0xBC */
     memcpy(em, db, db_len);
     memcpy(em + db_len, m2, hash_len);
     em[em_len - 1] = 0xBC;
@@ -375,7 +367,6 @@ static int emsa_pss_encode(const uint8_t *m_hash, size_t hash_len,
     return 0;
 }
 
-/* EMSA-PSS-VERIFY */
 static int emsa_pss_verify(const uint8_t *m_hash, size_t hash_len,
                            const uint8_t *em, size_t em_len, size_t em_bits)
 {
@@ -387,34 +378,29 @@ static int emsa_pss_verify(const uint8_t *m_hash, size_t hash_len,
 
     size_t db_len = em_len - hash_len - 1;
 
-    /* Check leftmost excess bits are 0 */
     size_t excess_bits = 8 * em_len - em_bits;
     if (excess_bits > 0 && excess_bits <= 8) {
         uint8_t mask = (uint8_t)(0xFF << (8 - excess_bits));
-        /* Check that masked bits (the top excess_bits bits of first byte) are 0 */
+
         uint8_t top_bits = em[0] & (uint8_t)(~((1 << (8 - excess_bits)) - 1));
         if (top_bits != 0) return -1;
     }
 
-    /* dbMask = MGF1(H, db_len) */
     uint8_t *db_mask = (uint8_t *)malloc(db_len);
     if (db_mask == NULL) return -1;
     mgf1(em + db_len, hash_len, db_len, db_mask);
 
-    /* DB = maskedDB xor dbMask */
     uint8_t *db = (uint8_t *)malloc(db_len);
     if (db == NULL) { free(db_mask); return -1; }
     for (size_t i = 0; i < db_len; ++i) {
         db[i] = em[i] ^ db_mask[i];
     }
 
-    /* Set leftmost excess bits to 0 */
     if (excess_bits > 0 && excess_bits <= 8) {
         uint8_t mask = (uint8_t)(0xFF >> excess_bits);
         db[0] &= mask;
     }
 
-    /* Check PS: look for 0x01 separator */
     size_t sep_pos = (size_t)-1;
     for (size_t i = 0; i < db_len; ++i) {
         if (db[i] == 0x01) { sep_pos = i; break; }
@@ -425,7 +411,6 @@ static int emsa_pss_verify(const uint8_t *m_hash, size_t hash_len,
     size_t salt_len = db_len - sep_pos - 1;
     if (salt_len != PSS_SALT_LEN) goto cleanup;
 
-    /* Reconstruct M' and compare H */
     uint8_t m2_input[8 + 32 + PSS_SALT_LEN];
     memset(m2_input, 0, 8);
     memcpy(m2_input + 8, m_hash, hash_len);
@@ -458,11 +443,9 @@ int crypto_rsa_pss_sign(const uint8_t *n, size_t n_len,
     }
     if (hash_len != 32) return -1;
 
-    /* Generate salt for PSS */
     uint8_t salt[PSS_SALT_LEN];
     crypto_csprng_generate(salt, PSS_SALT_LEN);
 
-    /* Import RSA key */
     rsa_int_t modulus, pub_exp, priv_exp;
     rsa_int_from_bytes(&modulus, n, n_len);
     rsa_int_from_bytes(&pub_exp, e, e_len);
@@ -470,7 +453,6 @@ int crypto_rsa_pss_sign(const uint8_t *n, size_t n_len,
 
     size_t mod_bytes = n_len;
 
-    /* EMSA-PSS-ENCODE */
     uint8_t em[RSA_MAX_BYTES];
     memset(em, 0, sizeof(em));
     size_t em_bits = mod_bytes * 8 - 1;
@@ -479,12 +461,10 @@ int crypto_rsa_pss_sign(const uint8_t *n, size_t n_len,
         return -1;
     }
 
-    /* OS2IP and RSAVP1 */
     rsa_int_t m, s;
     rsa_int_from_bytes(&m, em, mod_bytes);
     rsa_int_mod_exp(&s, &m, &priv_exp, &modulus);
 
-    /* I2OSP */
     size_t written = rsa_int_to_bytes(&s, signature, *sig_len);
     if (written == 0) return -1;
     *sig_len = written;
@@ -507,16 +487,13 @@ int crypto_rsa_pss_verify(const uint8_t *n, size_t n_len,
     rsa_int_from_bytes(&pub_exp, e, e_len);
     rsa_int_from_bytes(&sig_int, signature, sig_len);
 
-    /* RSAVP1 */
     rsa_int_mod_exp(&m, &sig_int, &pub_exp, &modulus);
 
-    /* I2OSP */
     uint8_t em[RSA_MAX_BYTES];
     memset(em, 0, sizeof(em));
     size_t written = rsa_int_to_bytes(&m, em, n_len);
     if (written == 0) return -1;
 
-    /* EMSA-PSS-VERIFY */
     size_t em_bits = n_len * 8 - 1;
     return emsa_pss_verify(hash, hash_len, em, n_len, em_bits);
 }

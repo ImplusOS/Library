@@ -90,7 +90,6 @@ utf8_codepoint_t utf8_decode(const char **s) {
     return (utf8_codepoint_t)cp;
 }
 
-
 utf8_status_t utf8_next(const char **s,
                         const char *end,
                         utf8_codepoint_t *cp)
@@ -102,7 +101,7 @@ utf8_status_t utf8_next(const char **s,
 
     if (end && p >= (const uint8_t *)end)
         return UTF8_ERR_INVALID;
-    
+
     int seq = utf8_seq_len(*p);
     if (seq == 0) {
         *cp = UTF8_REPLACEMENT_CHAR;

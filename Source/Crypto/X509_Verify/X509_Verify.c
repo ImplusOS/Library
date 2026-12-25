@@ -16,9 +16,9 @@ int x509_verify_signature(const uint8_t *data, size_t data_len,
     if (data == NULL || signature == NULL || public_key == NULL) return -1;
 
     if (key_type == 1) {
-        /* EC key - use ECDSA verify */
+
         if (pubkey_len == 65) {
-            /* Uncompressed EC point, skip 0x04 prefix */
+
             uint8_t raw_key[64];
             memcpy(raw_key, public_key + 1, 64);
 
@@ -30,7 +30,6 @@ int x509_verify_signature(const uint8_t *data, size_t data_len,
         return -1;
     }
 
-    /* RSA key */
     uint8_t hash[32];
     crypto_sha256(data, data_len, hash);
 
@@ -57,10 +56,8 @@ int x509_verify_certificate_chain(const uint8_t * const *certs_der, const size_t
         x509_cert_t cert;
         if (x509_parse_certificate(certs_der[i], certs_len[i], &cert) < 0) return -1;
 
-        /* Check issuer matches previous cert's subject */
         if (strcmp(cert.issuer, prev_cert.subject) != 0) return -1;
 
-        /* Verify signature on this cert using previous cert's public key */
         uint8_t tbs_data[2048];
         size_t tbs_len = 0;
 
@@ -69,7 +66,6 @@ int x509_verify_certificate_chain(const uint8_t * const *certs_der, const size_t
         if (asn1_decode_sequence(certs_der[i], certs_len[i], outer, &outer_count) < 0) return -1;
         if (outer_count < 1) return -1;
 
-        /* TBS data is outer[0].data with length outer[0].length */
         tbs_len = outer[0].length;
         if (tbs_len > sizeof(tbs_data)) return -1;
         memcpy(tbs_data, outer[0].data, tbs_len);

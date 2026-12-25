@@ -139,7 +139,6 @@ static void rsa_int_to_bytes(const rsa_int_t *a, uint8_t *out, size_t out_len)
     }
 }
 
-/* DigestInfo prefixes for PKCS#1 v1.5 */
 static const uint8_t DIGESTINFO_SHA256[] = {
     0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86,
     0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05,
@@ -199,7 +198,6 @@ int crypto_rsa_pkcs1_v15_verify(const uint8_t *n, size_t n_len,
     memset(em, 0, sizeof(em));
     rsa_int_to_bytes(&m, em, n_len);
 
-    /* Check PKCS#1 v1.5 format: 0x00 0x01 PS 0x00 DigestInfo */
     if (em[0] != 0x00) return -1;
     if (em[1] != 0x01) return -1;
 
@@ -209,12 +207,10 @@ int crypto_rsa_pkcs1_v15_verify(const uint8_t *n, size_t n_len,
     if (pos >= n_len || em[pos] != 0x00) return -1;
     ++pos;
 
-    /* Check DigestInfo */
     if (pos + di_len > n_len) return -1;
     if (memcmp(em + pos, digest_info, di_len) != 0) return -1;
     pos += di_len;
 
-    /* Check hash */
     if (pos + hash_len != n_len) return -1;
     if (memcmp(em + pos, hash, hash_len) != 0) return -1;
 

@@ -14,33 +14,32 @@ static int parse_algorithm_identifier(const uint8_t *buf, size_t len)
     asn1_node_t oid_node;
     if (asn1_decode(seq_nodes[0].data, seq_nodes[0].length, &oid_node) < 0) return -1;
 
-    /* Check OID for known algorithms */
     if (oid_node.length == 8 && oid_node.data[0] == 0x2a &&
         oid_node.data[1] == 0x86 && oid_node.data[2] == 0x48 &&
         oid_node.data[3] == 0x86 && oid_node.data[4] == 0xf7 &&
         oid_node.data[5] == 0x0d && oid_node.data[6] == 0x01 &&
         oid_node.data[7] == 0x01) {
-        /* 1.2.840.113549.1.1.x = RSA */
+
         if (oid_node.length >= 9) {
-            if (oid_node.data[8] == 0x01) return 0;  /* rsaEncryption */
-            if (oid_node.data[8] == 0x0b) return 11; /* sha256WithRSAEncryption */
+            if (oid_node.data[8] == 0x01) return 0;
+            if (oid_node.data[8] == 0x0b) return 11;
         }
     }
-    /* ECDSA: 1.2.840.10045.2.1 = ecPublicKey */
+
     if (oid_node.length == 7 &&
         oid_node.data[0] == 0x2a && oid_node.data[1] == 0x86 &&
         oid_node.data[2] == 0x48 && oid_node.data[3] == 0xce &&
         oid_node.data[4] == 0x3d && oid_node.data[5] == 0x02 &&
         oid_node.data[6] == 0x01) {
-        return 1; /* EC */
+        return 1;
     }
-    /* ecdsa-with-SHA256: 1.2.840.10045.4.3.2 */
+
     if (oid_node.length == 8 &&
         oid_node.data[0] == 0x2a && oid_node.data[1] == 0x86 &&
         oid_node.data[2] == 0x48 && oid_node.data[3] == 0xce &&
         oid_node.data[4] == 0x3d && oid_node.data[5] == 0x04 &&
         oid_node.data[6] == 0x03 && oid_node.data[7] == 0x02) {
-        return 12; /* ecdsa-with-SHA256 */
+        return 12;
     }
 
     return -1;
@@ -73,7 +72,6 @@ static int parse_name(const uint8_t *buf, size_t len, char *out, size_t out_size
                 continue;
             if (sub_count < 2) continue;
 
-            /* Skip OID, just get the string value */
             asn1_node_t val;
             if (asn1_decode(sub_nodes[1].data, sub_nodes[1].length, &val) < 0)
                 continue;
@@ -101,7 +99,6 @@ static int parse_validity(const uint8_t *buf, size_t len, x509_time_t *not_befor
     size_t count = 4;
     if (asn1_decode_sequence(buf, len, nodes, &count) < 0 || count < 2) return -1;
 
-    /* Parse time strings */
     for (int idx = 0; idx < 2; ++idx) {
         x509_time_t *t = (idx == 0) ? not_before : not_after;
         memset(t, 0, sizeof(x509_time_t));
@@ -116,7 +113,7 @@ static int parse_validity(const uint8_t *buf, size_t len, x509_time_t *not_befor
         time_str[tl] = '\0';
 
         if (time_node.tag == 0x17) {
-            /* UTCTime: YYMMDDHHMMSSZ or YYMMDDHHMMZ */
+
             if (tl >= 10) {
                 int yy = (time_str[0] - '0') * 10 + (time_str[1] - '0');
                 t->year = (yy >= 50) ? 1900 + yy : 2000 + yy;
@@ -129,7 +126,7 @@ static int parse_validity(const uint8_t *buf, size_t len, x509_time_t *not_befor
                 }
             }
         } else if (time_node.tag == 0x18) {
-            /* GeneralizedTime: YYYYMMDDHHMMSSZ */
+
             if (tl >= 12) {
                 t->year = (time_str[0] - '0') * 1000 + (time_str[1] - '0') * 100 +
                           (time_str[2] - '0') * 10 + (time_str[3] - '0');
@@ -151,24 +148,18 @@ int x509_parse_certificate(const uint8_t *der, size_t len, x509_cert_t *cert)
     if (der == NULL || cert == NULL) return -1;
     memset(cert, 0, sizeof(x509_cert_t));
 
-    /* Parse outer SEQUENCE */
     asn1_node_t outer_nodes[4];
     size_t outer_count = 4;
     if (asn1_decode_sequence(der, len, outer_nodes, &outer_count) < 0 || outer_count < 3) {
         return -1;
     }
 
-    /* outer_nodes[0] = TBSCertificate (SEQUENCE)
-       outer_nodes[1] = AlgorithmIdentifier (SEQUENCE)
-       outer_nodes[2] = signatureValue (BIT STRING) */
-
-    /* Parse signature value */
     {
         asn1_node_t sig_node;
         if (asn1_decode(outer_nodes[2].data, outer_nodes[2].length, &sig_node) < 0)
             return -1;
         if ((sig_node.tag & 0x1F) != ASN1_TAG_BIT_STRING) return -1;
-        /* Skip the unused bits byte */
+
         const uint8_t *sig_start = sig_node.data;
         size_t sig_skip = 1;
         cert->signature_len = sig_node.length - sig_skip;
@@ -177,35 +168,23 @@ int x509_parse_certificate(const uint8_t *der, size_t len, x509_cert_t *cert)
         memcpy(cert->signature, sig_start + sig_skip, cert->signature_len);
     }
 
-    /* Parse signature algorithm */
     {
         cert->sig_algorithm = parse_algorithm_identifier(
             outer_nodes[1].data, outer_nodes[1].length);
     }
 
-    /* Parse TBSCertificate */
     asn1_node_t tbs_nodes[20];
     size_t tbs_count = 20;
     if (asn1_decode_sequence(outer_nodes[0].data, outer_nodes[0].length, tbs_nodes, &tbs_count) < 0) {
         return -1;
     }
 
-    /* tbs_nodes[0] = version [0] (optional, context-specific, constructed)
-       tbs_nodes[1] = serialNumber (INTEGER)
-       tbs_nodes[2] = signature (AlgorithmIdentifier)
-       tbs_nodes[3] = issuer (Name)
-       tbs_nodes[4] = validity (Validity)
-       tbs_nodes[5] = subject (Name)
-       tbs_nodes[6] = subjectPublicKeyInfo (SubjectPublicKeyInfo) */
-
     int tbs_idx = 0;
 
-    /* Check for version [0] (context-specific tag 0x00 after masking) */
     if (tbs_count > 0 && tbs_nodes[0].tag == 0x00) {
         ++tbs_idx;
     }
 
-    /* Serial number */
     if (tbs_idx < (int)tbs_count) {
         asn1_node_t serial_node;
         if (asn1_decode(tbs_nodes[tbs_idx].data, tbs_nodes[tbs_idx].length, &serial_node) >= 0) {
@@ -217,43 +196,37 @@ int x509_parse_certificate(const uint8_t *der, size_t len, x509_cert_t *cert)
         ++tbs_idx;
     }
 
-    /* Signature algorithm in TBS */
     if (tbs_idx < (int)tbs_count) {
-        ++tbs_idx; /* Skip */
+        ++tbs_idx;
     }
 
-    /* Issuer */
     if (tbs_idx < (int)tbs_count) {
         parse_name(tbs_nodes[tbs_idx].data, tbs_nodes[tbs_idx].length,
                    cert->issuer, sizeof(cert->issuer));
         ++tbs_idx;
     }
 
-    /* Validity */
     if (tbs_idx < (int)tbs_count) {
         parse_validity(tbs_nodes[tbs_idx].data, tbs_nodes[tbs_idx].length,
                        &cert->not_before, &cert->not_after);
         ++tbs_idx;
     }
 
-    /* Subject */
     if (tbs_idx < (int)tbs_count) {
         parse_name(tbs_nodes[tbs_idx].data, tbs_nodes[tbs_idx].length,
                    cert->subject, sizeof(cert->subject));
         ++tbs_idx;
     }
 
-    /* SubjectPublicKeyInfo */
     if (tbs_idx < (int)tbs_count) {
         asn1_node_t spki_nodes[8];
         size_t spki_count = 8;
         if (asn1_decode_sequence(tbs_nodes[tbs_idx].data, tbs_nodes[tbs_idx].length,
                                  spki_nodes, &spki_count) >= 0 && spki_count >= 2) {
-            /* spki_nodes[0] = AlgorithmIdentifier */
+
             int key_type = parse_algorithm_identifier(spki_nodes[0].data, spki_nodes[0].length);
             cert->key_type = (key_type == 1) ? X509_KEY_EC : X509_KEY_RSA;
 
-            /* spki_nodes[1] = subjectPublicKey (BIT STRING) */
             asn1_node_t pubkey_node;
             if (asn1_decode(spki_nodes[1].data, spki_nodes[1].length, &pubkey_node) >= 0) {
                 if ((pubkey_node.tag & 0x1F) == ASN1_TAG_BIT_STRING) {
@@ -261,7 +234,7 @@ int x509_parse_certificate(const uint8_t *der, size_t len, x509_cert_t *cert)
                     const uint8_t *bit_string_data = pubkey_node.data + 1;
 
                     if (cert->key_type == X509_KEY_RSA) {
-                        /* Parse RSAPublicKey SEQUENCE { modulus, exponent } */
+
                         asn1_node_t rsa_nodes[4];
                         size_t rsa_count = 4;
                         if (asn1_decode_sequence(bit_string_data, bit_string_data_len,
@@ -300,7 +273,6 @@ int x509_parse_certificate_pem(const char *pem, size_t len, x509_cert_t *cert)
 {
     if (pem == NULL || cert == NULL) return -1;
 
-    /* Find BEGIN and END markers */
     const char *start = strstr(pem, "-----BEGIN CERTIFICATE-----");
     if (start == NULL) return -1;
     start += 27;
@@ -308,7 +280,6 @@ int x509_parse_certificate_pem(const char *pem, size_t len, x509_cert_t *cert)
     const char *end = strstr(start, "-----END CERTIFICATE-----");
     if (end == NULL) return -1;
 
-    /* Skip whitespace */
     while (start < end && (*start == '\r' || *start == '\n' || *start == ' ')) {
         ++start;
     }
@@ -316,11 +287,9 @@ int x509_parse_certificate_pem(const char *pem, size_t len, x509_cert_t *cert)
     size_t b64_len = (size_t)(end - start);
     char *b64 = (char *)start;
 
-    /* Decode base64 */
     uint8_t der[4096];
     size_t der_len = 0;
 
-    /* Remove newlines from base64 */
     char clean[4096];
     size_t clean_len = 0;
     for (size_t i = 0; i < b64_len && clean_len < sizeof(clean) - 1; ++i) {

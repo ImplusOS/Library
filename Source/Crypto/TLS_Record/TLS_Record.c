@@ -49,8 +49,6 @@ int tls_record_encrypt(const uint8_t *key, size_t key_len,
         return -1;
     }
 
-    /* TLS 1.3 encrypted record: encrypt content || type || padding */
-    /* Use ChaCha20-Poly1305 for AEAD */
     if (key_len == 32 && iv_len == 12) {
         size_t encrypted_len = plaintext_len + 1;
         size_t total = TLS_RECORD_HEADER_SIZE + encrypted_len + 16;

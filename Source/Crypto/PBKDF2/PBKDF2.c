@@ -18,7 +18,7 @@ int crypto_pbkdf2_hmac_sha256(const uint8_t *password, size_t password_len,
     size_t generated = 0;
 
     for (uint32_t block = 1; block <= blocks_needed; ++block) {
-        /* U1 = HMAC(Password, Salt || INT32(i)) */
+
         uint8_t input[salt_len + 4];
         memcpy(input, salt, salt_len);
         input[salt_len + 0] = (uint8_t)((block >> 24) & 0xFF);

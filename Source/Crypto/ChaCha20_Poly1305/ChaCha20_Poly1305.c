@@ -94,8 +94,6 @@ void crypto_chacha20_xor(const uint8_t key[32], uint32_t counter,
     }
 }
 
-/* Poly1305 */
-
 static void poly1305_clamp(uint8_t r[16])
 {
     r[3] &= 15;

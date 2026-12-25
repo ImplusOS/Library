@@ -256,8 +256,6 @@ void crypto_aes256_encrypt_block(const uint8_t key[32], const uint8_t in[16], ui
     memset(rk, 0, sizeof(rk));
 }
 
-/* GCM mode */
-
 static void inc32(uint8_t block[16])
 {
     for (int i = 15; i >= 12; --i) {

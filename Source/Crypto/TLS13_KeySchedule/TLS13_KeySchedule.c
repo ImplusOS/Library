@@ -10,7 +10,7 @@ static int hkdf_expand_label(const uint8_t *secret, size_t secret_len,
                              const uint8_t *context, size_t context_len,
                              uint8_t *out, size_t out_len)
 {
-    /* HkdfLabel = uint16 length || "tls13 " || Label || uint8 context.length || Context */
+
     size_t label_len = strlen(label);
     size_t hkdf_label_len = 2 + strlen(LABEL_PREFIX) + label_len + 1 + context_len;
     uint8_t hkdf_label[hkdf_label_len];

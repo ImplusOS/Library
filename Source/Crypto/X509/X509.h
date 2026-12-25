@@ -22,35 +22,29 @@ typedef struct {
 } x509_time_t;
 
 typedef struct {
-    /* Public key */
+
     x509_key_type_t key_type;
     uint8_t key_data[512];
     size_t key_data_len;
     size_t key_bits;
 
-    /* RSA-specific */
     uint8_t modulus[512];
     size_t modulus_len;
     uint8_t exponent[8];
     size_t exponent_len;
 
-    /* EC-specific */
     uint8_t ec_point[66];
     size_t ec_point_len;
 
-    /* Identity */
     char subject[256];
     char issuer[256];
 
-    /* Validity */
     x509_time_t not_before;
     x509_time_t not_after;
 
-    /* Serial */
     uint8_t serial[32];
     size_t serial_len;
 
-    /* Signature */
     uint8_t signature[512];
     size_t signature_len;
     int sig_algorithm;
