@@ -158,10 +158,10 @@ static void inv_mix_columns(uint8_t state[16])
         uint8_t b2 = xtime(b), b4 = xtime(b2), b8 = xtime(b4);
         uint8_t c2 = xtime(c), c4 = xtime(c2), c8 = xtime(c4);
         uint8_t d2 = xtime(d), d4 = xtime(d2), d8 = xtime(d4);
-        col[0] = a8 ^ a4 ^ a2 ^ b8 ^ b2 ^ b ^ c8 ^ c4 ^ c ^ d8 ^ d4 ^ d2;
-        col[1] = a8 ^ a4 ^ a ^ b8 ^ b4 ^ b2 ^ c8 ^ c2 ^ c ^ d8 ^ d4 ^ d;
-        col[2] = a8 ^ a2 ^ a ^ b8 ^ b4 ^ b ^ c8 ^ c4 ^ c2 ^ d8 ^ d2 ^ d;
-        col[3] = a8 ^ a4 ^ a ^ b8 ^ b2 ^ b ^ c8 ^ c4 ^ c ^ d8 ^ d4 ^ d2;
+        col[0] = a8 ^ a4 ^ a2 ^ b8 ^ b2 ^ b ^ c8 ^ c4 ^ c ^ d8 ^ d;
+        col[1] = a8 ^ a ^ b8 ^ b4 ^ b2 ^ c8 ^ c2 ^ c ^ d8 ^ d4 ^ d;
+        col[2] = a8 ^ a4 ^ a ^ b8 ^ b ^ c8 ^ c4 ^ c2 ^ d8 ^ d2 ^ d;
+        col[3] = a8 ^ a2 ^ a ^ b8 ^ b4 ^ b ^ c8 ^ c ^ d8 ^ d4 ^ d2;
     }
 }
 

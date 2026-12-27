@@ -24,5 +24,7 @@
 #include "X25519/X25519.h"
 #include "Ed25519/Ed25519.h"
 #include "PBKDF2/PBKDF2.h"
+#include "BLAKE2b/BLAKE2b.h"
+#include "Argon2/Argon2.h"
 #include "TLS13_KeySchedule/TLS13_KeySchedule.h"
 #include "TLS_Record/TLS_Record.h"
